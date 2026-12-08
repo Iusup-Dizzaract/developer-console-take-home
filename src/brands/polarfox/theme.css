@@ -1,0 +1,15 @@
+:root[data-brand="polarfox"] {
+  --primary: #2447d8;
+  --primary-foreground: #ffffff;
+  --ring: #2447d8;
+  --brand-mark: #2447d8;
+  --radius: 6px;
+  --font-brand: "Inter";
+}
+
+:root[data-brand="polarfox"].dark {
+  --primary: #8fa6ff;
+  --primary-foreground: #0b1233;
+  --ring: #8fa6ff;
+  --brand-mark: #8fa6ff;
+}

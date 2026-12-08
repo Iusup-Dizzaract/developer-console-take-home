@@ -1,0 +1,81 @@
+@import "tailwindcss";
+@import "../brands/polarfox/theme.css";
+@import "../brands/brickyard/theme.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens. Components use only these semantic names
+ * (bg-background, text-muted-foreground, border-border, bg-primary, ...).
+ * Neutral values live here; each brand overrides the brand tokens in
+ * src/brands/<id>/theme.css.
+ */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-sidebar: var(--sidebar);
+  --color-brand-mark: var(--brand-mark);
+  --radius-control: var(--radius);
+  --radius-surface: calc(var(--radius) + 4px);
+  --font-sans: var(--font-brand), ui-sans-serif, system-ui, sans-serif;
+}
+
+:root {
+  --background: #ffffff;
+  --foreground: #16181d;
+  --card: #ffffff;
+  --muted: #f3f4f6;
+  --muted-foreground: #5b6270;
+  --border: #e2e5ea;
+  --input: #cfd4dc;
+  --accent: #eef0f3;
+  --accent-foreground: #16181d;
+  --destructive: #c62828;
+  --destructive-foreground: #ffffff;
+  --success: #1b7a43;
+  --warning: #a15c00;
+  --sidebar: #f7f8fa;
+  --radius: 6px;
+  --font-brand: "Inter";
+  color-scheme: light;
+}
+
+.dark {
+  --background: #101216;
+  --foreground: #eceef2;
+  --card: #171a20;
+  --muted: #1e222a;
+  --muted-foreground: #a2a9b6;
+  --border: #2a2f39;
+  --input: #3a404c;
+  --accent: #232832;
+  --accent-foreground: #eceef2;
+  --destructive: #ef6b6b;
+  --destructive-foreground: #1a0606;
+  --success: #5fce8d;
+  --warning: #f0b35a;
+  --sidebar: #14171c;
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}

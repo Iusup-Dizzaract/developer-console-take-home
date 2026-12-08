@@ -1,0 +1,17 @@
+:root[data-brand="brickyard"] {
+  --primary: #a8401c;
+  --primary-foreground: #ffffff;
+  --ring: #a8401c;
+  --brand-mark: #c2512a;
+  --sidebar: #faf6f2;
+  --radius: 2px;
+  --font-brand: "Georgia";
+}
+
+:root[data-brand="brickyard"].dark {
+  --primary: #f0a07f;
+  --primary-foreground: #2b0f05;
+  --ring: #f0a07f;
+  --brand-mark: #f0a07f;
+  --sidebar: #17130f;
+}

@@ -1,0 +1,552 @@
+openapi: 3.1.0
+info:
+  title: Developer Console API
+  version: 1.7.0
+  description: |
+    API behind the white-label developer console. One backend serves every
+    provider (brand); the provider is resolved from the request host.
+
+    Conventions
+    - Money is an integer number of nano-USD sent as a decimal string
+      (`"1000000000"` is 1.00 USD). Never a JSON number.
+    - Timestamps are UTC, RFC 3339 (`2026-03-01T09:30:00Z`).
+    - Errors always have the shape of `ErrorResponse`. `error.code` is stable,
+      `error.message` is for logs and must not be shown to end users.
+    - List endpoints use cursor pagination: pass `next_cursor` back as `cursor`.
+servers:
+  - url: /api
+security:
+  - bearer: []
+tags:
+  - name: Session
+  - name: API keys
+  - name: Usage
+  - name: Members
+  - name: Billing
+
+paths:
+  /v1/session:
+    get:
+      tags: [Session]
+      summary: Current user, organization and what the user may do
+      operationId: getSession
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+  /v1/keys:
+    get:
+      tags: [API keys]
+      summary: List API keys of the organization, newest first
+      operationId: listKeys
+      parameters:
+        - name: search
+          in: query
+          description: Case-insensitive substring match on the key name.
+          schema:
+            type: string
+            maxLength: 40
+        - name: cursor
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiKeyList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+    post:
+      tags: [API keys]
+      summary: Create an API key
+      description: |
+        Requires `permissions.keys_create`. The `secret` is returned only in
+        this response and cannot be read again.
+      operationId: createKey
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateKeyRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiKeyWithSecret"
+        "400":
+          description: "`validation_failed` or `idempotency_key_required`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: "`forbidden`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`key_name_taken`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /v1/keys/{key_id}:
+    patch:
+      tags: [API keys]
+      summary: Rename a key or change its monthly spend limit
+      description: |
+        Requires `permissions.keys_update`. Send only the fields you want to
+        change.
+      operationId: updateKey
+      parameters:
+        - $ref: "#/components/parameters/KeyId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateKeyRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiKey"
+        "400":
+          description: "`validation_failed`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: |
+            `forbidden`, or `feature_not_enabled` when the provider has not
+            enabled spend limits.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`key_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`key_revoked` or `key_name_taken`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /v1/keys/{key_id}/revoke:
+    post:
+      tags: [API keys]
+      summary: Revoke a key. Cannot be undone.
+      description: Requires `permissions.keys_revoke`.
+      operationId: revokeKey
+      parameters:
+        - $ref: "#/components/parameters/KeyId"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiKey"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: "`forbidden`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: "`key_not_found`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: "`key_revoked`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /v1/usage:
+    get:
+      tags: [Usage]
+      summary: Usage of the last 7 days, one row per day and model
+      operationId: getUsage
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsageReport"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+  /v1/members:
+    get:
+      tags: [Members]
+      summary: Members of the organization
+      operationId: listMembers
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MemberList"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+
+  /v1/billing:
+    get:
+      tags: [Billing]
+      summary: Credit balance and recent purchases
+      description: Requires `permissions.billing_view`.
+      operationId: getBilling
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Billing"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          description: "`forbidden`"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+
+  parameters:
+    KeyId:
+      name: key_id
+      in: path
+      required: true
+      schema:
+        type: string
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: |
+        A client-generated UUID. Repeating a request with the same key returns
+        the original result instead of creating a second key. Reuse the key
+        when you retry the same attempt; use a new one for a new attempt.
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    Unauthenticated:
+      description: "`unauthenticated`"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+  schemas:
+    NanoUsd:
+      type: string
+      pattern: "^[0-9]+$"
+      description: Integer amount of nano-USD as a decimal string.
+      examples: ["12400000000"]
+
+    Session:
+      type: object
+      required: [user, organization, role, role_label, permissions]
+      properties:
+        user:
+          $ref: "#/components/schemas/UserRef"
+        organization:
+          type: object
+          required: [id, name]
+          properties:
+            id:
+              type: string
+            name:
+              type: string
+        role:
+          type: string
+          description: |
+            Role id. Roles are defined by each provider, so the set of ids
+            differs between providers and can change without an API version
+            bump. For display use `role_label`. Clients must not branch on
+            this value: use `permissions`.
+          examples: [admin]
+        role_label:
+          type: string
+          description: Human-readable role name, ready to show.
+          examples: [Admin]
+        permissions:
+          $ref: "#/components/schemas/Permissions"
+
+    Permissions:
+      type: object
+      description: What the current user may do. The backend enforces the same rules.
+      required: [keys_create, keys_update, keys_revoke, members_invite, billing_view]
+      properties:
+        keys_create:
+          type: boolean
+        keys_update:
+          type: boolean
+          description: Rename a key and change its spend limit.
+        keys_revoke:
+          type: boolean
+        members_invite:
+          type: boolean
+        billing_view:
+          type: boolean
+
+    UserRef:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+
+    ApiKey:
+      type: object
+      required:
+        - id
+        - name
+        - prefix
+        - status
+        - created_at
+        - last_used_at
+        - created_by
+        - monthly_limit_nano
+        - spent_this_month_nano
+      properties:
+        id:
+          type: string
+          examples: [key_01hv3k]
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+        prefix:
+          type: string
+          description: First characters of the secret, safe to show.
+          examples: [pf_live_3f9a]
+        status:
+          type: string
+          enum: [active, revoked]
+        created_at:
+          type: string
+          format: date-time
+        last_used_at:
+          type: [string, "null"]
+          format: date-time
+        created_by:
+          $ref: "#/components/schemas/UserRef"
+        monthly_limit_nano:
+          description: |
+            Spend limit for the current calendar month (UTC), or null when the
+            key has no limit. When the limit is reached, requests made with the
+            key are rejected until the next month.
+          oneOf:
+            - $ref: "#/components/schemas/NanoUsd"
+            - type: "null"
+        spent_this_month_nano:
+          description: Spend of this key since the start of the calendar month (UTC).
+          $ref: "#/components/schemas/NanoUsd"
+
+    ApiKeyWithSecret:
+      allOf:
+        - $ref: "#/components/schemas/ApiKey"
+        - type: object
+          required: [secret]
+          properties:
+            secret:
+              type: string
+              description: Full secret. Returned once.
+
+    ApiKeyList:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ApiKey"
+        next_cursor:
+          type: [string, "null"]
+
+    CreateKeyRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+          description: Trimmed by the server. Must be unique among active keys.
+
+    UpdateKeyRequest:
+      type: object
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 40
+        monthly_limit_nano:
+          description: |
+            New monthly spend limit, or null to remove the limit.
+            Must be a whole number of cents (a multiple of 10000000),
+            at least 1000000000 (1.00 USD) and at most 100000000000000
+            (100,000.00 USD).
+          oneOf:
+            - $ref: "#/components/schemas/NanoUsd"
+            - type: "null"
+
+    UsageReport:
+      type: object
+      required: [items, total_cost_nano]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [date, model, requests, input_tokens, output_tokens, cost_nano]
+            properties:
+              date:
+                type: string
+                format: date
+                description: UTC day.
+              model:
+                type: string
+              requests:
+                type: integer
+              input_tokens:
+                type: integer
+              output_tokens:
+                type: integer
+              cost_nano:
+                $ref: "#/components/schemas/NanoUsd"
+        total_cost_nano:
+          $ref: "#/components/schemas/NanoUsd"
+
+    MemberList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, name, email, role, role_label, joined_at]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              email:
+                type: string
+                format: email
+              role:
+                type: string
+              role_label:
+                type: string
+              joined_at:
+                type: string
+                format: date-time
+
+    Billing:
+      type: object
+      required: [balance_nano, purchases]
+      properties:
+        balance_nano:
+          $ref: "#/components/schemas/NanoUsd"
+        purchases:
+          type: array
+          items:
+            type: object
+            required: [id, created_at, amount_nano, status]
+            properties:
+              id:
+                type: string
+              created_at:
+                type: string
+                format: date-time
+              amount_nano:
+                $ref: "#/components/schemas/NanoUsd"
+              status:
+                type: string
+                enum: [succeeded, refunded, failed]
+
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              description: |
+                Stable machine-readable code. Known codes: `unauthenticated`,
+                `forbidden`, `feature_not_enabled`, `validation_failed`,
+                `idempotency_key_required`, `key_not_found`, `key_name_taken`,
+                `key_revoked`.
+            message:
+              type: string
+              description: For logs only.
+            fields:
+              type: object
+              description: |
+                Present with `validation_failed`. Maps a request field to a
+                reason: `required`, `too_long`, `invalid_format`, `too_small`,
+                `too_large`.
+              additionalProperties:
+                type: string

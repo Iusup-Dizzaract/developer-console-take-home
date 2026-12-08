@@ -1,0 +1,94 @@
+import { PlusIcon, SearchIcon } from "lucide-react";
+import { useState } from "react";
+import type { ApiKey } from "@/api/types";
+import { PageHeader } from "@/components/page-header";
+import { EmptyState, ErrorState } from "@/components/states";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { TableSkeleton } from "@/components/ui/skeleton";
+import { useSession } from "@/hooks/use-session";
+import { CreateKeyDialog } from "./create-key-dialog";
+import { keysCopy } from "./keys.copy";
+import { KeysTable } from "./keys-table";
+import { RenameKeyDialog } from "./rename-key-dialog";
+import { RevokeKeyDialog } from "./revoke-key-dialog";
+import { useKeys } from "./use-keys";
+
+export function KeysPage() {
+  const session = useSession();
+  const [search, setSearch] = useState("");
+  const { state, reload, loadMore, replaceKey } = useKeys(search);
+  const [creating, setCreating] = useState(false);
+  const [renaming, setRenaming] = useState<ApiKey | null>(null);
+  const [revoking, setRevoking] = useState<ApiKey | null>(null);
+
+  const canCreate = session.role === "owner";
+  const canManage = session.role === "owner" || session.role === "admin";
+
+  return (
+    <>
+      <PageHeader
+        title={keysCopy.title}
+        description={keysCopy.description}
+        action={
+          canCreate ? (
+            <Button onClick={() => setCreating(true)}>
+              <PlusIcon aria-hidden="true" />
+              {keysCopy.create}
+            </Button>
+          ) : null
+        }
+      />
+
+      <div className="relative mb-4 max-w-sm">
+        <SearchIcon
+          className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <Input
+          type="search"
+          className="pl-9"
+          aria-label={keysCopy.searchLabel}
+          placeholder={keysCopy.searchPlaceholder}
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+        />
+      </div>
+
+      {state.status === "loading" ? <TableSkeleton label={keysCopy.loading} /> : null}
+
+      {state.status === "error" ? (
+        <ErrorState message={state.message} retryLabel={keysCopy.retry} onRetry={reload} />
+      ) : null}
+
+      {state.status === "ready" && state.items.length === 0 ? (
+        search ? (
+          <EmptyState title={keysCopy.noMatches(search)} description={keysCopy.noMatchesHint} />
+        ) : (
+          <EmptyState title={keysCopy.empty.title} description={keysCopy.empty.description} />
+        )
+      ) : null}
+
+      {state.status === "ready" && state.items.length > 0 ? (
+        <>
+          <KeysTable keys={state.items} canManage={canManage} onRename={setRenaming} onRevoke={setRevoking} />
+          {state.nextCursor ? (
+            <div className="mt-4 flex justify-center">
+              <Button variant="outline" disabled={state.loadingMore} onClick={() => void loadMore()}>
+                {keysCopy.loadMore}
+              </Button>
+            </div>
+          ) : null}
+        </>
+      ) : null}
+
+      {creating ? <CreateKeyDialog onClose={() => setCreating(false)} onCreated={reload} /> : null}
+      {renaming ? (
+        <RenameKeyDialog key={renaming.id} apiKey={renaming} onClose={() => setRenaming(null)} onSaved={replaceKey} />
+      ) : null}
+      {revoking ? (
+        <RevokeKeyDialog key={revoking.id} apiKey={revoking} onClose={() => setRevoking(null)} onRevoked={replaceKey} />
+      ) : null}
+    </>
+  );
+}
